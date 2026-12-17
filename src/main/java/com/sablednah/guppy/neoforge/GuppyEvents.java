@@ -78,6 +78,7 @@ public final class GuppyEvents {
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
+        TickWatch.vanillaRandomDepth = 0;   // see ServerLevelMixin.guppy$randomPassStart
         MinecraftServer server = event.getServer();
         if (server.getTickCount() % 20 == 0) Sessions.sweep();
         if (!healthChecked && server.getPlayerCount() > 0 && ++ticksWithPlayers >= HEALTH_CHECK_TICKS) {
