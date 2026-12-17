@@ -36,3 +36,59 @@ Ported 2026-10-21. The hooked call sites (see CLAUDE.md) have the same shape on 
   valid ResourcePackInfo" on the loading screen. The NeoForge lines don't need one.
 - The production jar has only been checked by its refmap. It still needs a run in the
   `1.20.1  Forge` instance.
+
+# Fabric
+
+Ported 2026-12-17. One branch per version, each on top of the NeoForge/Forge branch it came from. Jars
+are `guppy-<v>+mc<mc>-fabric.jar`. Fabric Loader 0.20.1 everywhere.
+
+| Branch | Minecraft | Loom | Fabric API | Forge Config API Port | JDK | Dev port |
+|---|---|---|---|---|---|---|
+| `mc1.21.11-fabric` | 1.21.11 | 1.17.21 (remap) | 0.141.7 | 21.11.1 | 21 | 25680 |
+| `mc1.21.1-fabric` | 1.21.1 | 1.17.21 (remap) | 0.116.19 | 21.1.6 | 21 | 25681 |
+| `mc1.20.1-fabric` | 1.20.1 | 1.17.21 (remap) | 0.92.13 | 8.0.3 | 21, emitting 17 | 25682 |
+| `mc26.1-fabric` | 26.1.2 | 1.20.2 (no remap) | 0.155.5 | 26.1.5 | 25 | 25683 |
+| `mc26.2-fabric` | 26.2 | 1.20.2 (no remap) | 0.161.2 | 26.2.1 | 25 | 25684 |
+| `mc26.3-fabric` | 26.3 | 1.20.2 (no remap) | 0.169.4 | 26.3.1 | 25 | 25685 |
+
+## What differs from NeoForge
+
+- The detection mixins are the same. The package is still `com.sablednah.guppy.neoforge`, as in
+  Standards, so cherry-picks apply. Fabric-only mixins are in `mixin/fabric/`.
+- Fabric API has no event for a placed block or a command being run, and doesn't merge mod splash
+  files: `BlockItemMixin`, `CommandsMixin` and `SplashManagerMixin` stand in for those.
+- Attribution asks each loaded mod for the class file, instead of the loader's scan data.
+- **Never look a Minecraft member up by name.** Shipped 1.x jars run on intermediary names, so it
+  works in dev and fails for players. `SelfTest` finds fields by type.
+- Forge Config API Port: 1.21.1 has its NeoForge classes in `fabric.api.neoforge.v4`; 1.20.1 has only
+  `ForgeConfigSpec`, in `api.config.v2`. On 26.3 it kept the name `COMMON`, so nothing changes there.
+- 26.x: `gradle/gradle-daemon-jvm.properties` makes Gradle run itself on Java 25, which this Loom
+  needs, whatever launched it.
+
+## Two things real mods showed
+
+- **Lithium** replaces the loop inside `ServerLevel.tickChunk`, so a hook on the `randomTick` call in
+  there never runs, and every vanilla random tick then looks like Lithium speeding time up. The Fabric
+  lines wrap the whole of `tickChunk` instead. The NeoForge lines still hook the call; Lithium has not
+  been tried on them.
+- **Torcherino** calls `EntityBlock.getTicker` on the block, not `BlockState.getTicker`, so the
+  `BlockStateBase` wrap never sees the block-entity ticks it gives. `BaseEntityBlockMixin` wraps
+  `createTickerHelper` to catch them. It is on the Fabric lines only: **the Forge/NeoForge lines are
+  expected to miss Torcherino's block-entity ticks**, though its random ticks should still be caught.
+
+## Results (2026-12-17)
+
+`runSelfTest` runs the shipped jar on a real production server.
+
+| Line | Alone | With real mods (`-PliveMods`) |
+|---|---|---|
+| 1.21.11 | 42 PASS | 42 PASS with C2ME and Lithium; no accelerator mod is built for it |
+| 1.21.1 | 42 PASS | 44 PASS: Time in a Bottle caught and named, C2ME, Lithium |
+| 1.20.1 | 42 PASS | 44 PASS: Torcherino caught and named, C2ME, Lithium |
+| 26.1 / 26.2 / 26.3 | 42 PASS | 44 PASS: Time in a Bottle 8.0.0 caught and named, C2ME, Lithium |
+
+- The shipped jar also reached the title screen in a real client on all six, with the splash added.
+- Multiplayer, on 1.21.1 with two clients: Sablednah sneak-clicked a furnace with a bottle and saw
+  "Patience of a Guppy"; TestBuddy saw "Sablednah is Captain Guppy!". An edited message was used on the
+  next click without a restart, and a client with no mods could join.
+- Not tried on Fabric: Gadgets Against Grind, ProjectE, and multiplayer on the other five lines.

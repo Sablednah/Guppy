@@ -16,7 +16,13 @@ set -euo pipefail
 BASE="https://minecraft.curseforge.com"
 
 JAR="${1:?usage: curseforge-upload.sh <jar> <minecraft-version> <changelog-file> [release-type]}"
-MC_VERSION="${2:?missing minecraft version, e.g. 26.2}"
+MC_VERSION="${2:?missing minecraft version, e.g. 26.2 or 26.2-fabric}"
+# A Fabric jar says so after the Minecraft version: guppy-1.0.0+mc1.21.1-fabric.jar reaches us as
+# "1.21.1-fabric". With no suffix the loader follows from the Minecraft version (below).
+LOADER_SUFFIX=""
+case "$MC_VERSION" in
+    *-*) LOADER_SUFFIX="${MC_VERSION#*-}"; MC_VERSION="${MC_VERSION%%-*}" ;;
+esac
 CHANGELOG_FILE="${3:?missing changelog file}"
 RELEASE_TYPE="${4:-release}"
 
@@ -46,11 +52,19 @@ if [ -z "$MC_ID" ]; then
     exit 1
 fi
 
-# The modloader tag, so the file is filtered correctly on the site. The 1.20.1 line is MinecraftForge;
-# every other line is NeoForge.
-case "$MC_VERSION" in
-    1.20.*) LOADER_NAME="Forge" ;;
-    *)      LOADER_NAME="NeoForge" ;;
+# The modloader tag, so the file is filtered correctly on the site. A jar that names its loader is
+# believed, and an unknown one stops the upload rather than guess. Otherwise the 1.20.1 line is
+# MinecraftForge and every other line is NeoForge.
+case "$LOADER_SUFFIX" in
+    fabric) LOADER_NAME="Fabric" ;;
+    "")
+        case "$MC_VERSION" in
+            1.20.*) LOADER_NAME="Forge" ;;
+            *)      LOADER_NAME="NeoForge" ;;
+        esac ;;
+    *)
+        echo "!! Unknown loader '$LOADER_SUFFIX' in '$MC_VERSION-$LOADER_SUFFIX'." >&2
+        exit 1 ;;
 esac
 LOADER_ID="$(jq -r --arg l "$LOADER_NAME" 'map(select(.name == $l)) | .[0].id // empty' <<<"$VERSIONS_JSON")"
 [ -n "$LOADER_ID" ] || echo "!! Warning: no '$LOADER_NAME' modloader tag found; uploading without it." >&2
@@ -86,8 +100,18 @@ echo "   Minecraft $MC_VERSION = $MC_ID${LOADER_ID:+, $LOADER_NAME = $LOADER_ID}
 MOD_VERSION="$(basename "$JAR" .jar | sed -n 's/^guppy-\(.*\)+mc.*$/\1/p')"
 if [ -n "$MOD_VERSION" ]; then
     DISPLAY_NAME="Guppy $MOD_VERSION / MC $MC_VERSION"
+    # Two jars of one Minecraft version must not read the same in the file list.
+    [ "$LOADER_NAME" != "Fabric" ] || DISPLAY_NAME="$DISPLAY_NAME (Fabric)"
 else
     DISPLAY_NAME="$(basename "$JAR" .jar)"
+fi
+
+# What a Fabric jar cannot start without, shown on its file page. These are CurseForge's CURRENT slugs:
+# an old one the website still redirects fails the whole upload (error 1018), which cost Standards two
+# files for "forge-config-api-port-fabric".
+RELATIONS=null
+if [ "$LOADER_NAME" = "Fabric" ]; then
+    RELATIONS='{"projects":[{"slug":"fabric-api","type":"requiredDependency"},{"slug":"forge-config-api-port","type":"requiredDependency"}]}'
 fi
 
 METADATA="$(jq -n \
@@ -95,8 +119,10 @@ METADATA="$(jq -n \
     --arg displayName "$DISPLAY_NAME" \
     --arg releaseType "$RELEASE_TYPE" \
     --argjson gameVersions "$GAME_VERSIONS" \
+    --argjson relations "$RELATIONS" \
     '{changelog: $changelog, changelogType: "markdown", displayName: $displayName,
-      releaseType: $releaseType, gameVersions: $gameVersions}')"
+      releaseType: $releaseType, gameVersions: $gameVersions}
+     + (if $relations == null then {} else {relations: $relations} end)')"
 
 if [ -n "${CURSEFORGE_DEBUG:-}" ]; then
     # The metadata carries no credentials, so it is safe to print when diagnosing a rejection.

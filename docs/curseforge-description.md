@@ -69,10 +69,14 @@ bar. Everyone else on the server sees **Sablednah is Captain Guppy!** in chat.
 
 | Minecraft | Loader |
 |---|---|
-| 1.20.1 | Forge 47 |
-| 1.21.1 | NeoForge |
-| 1.21.11 | NeoForge |
-| 26.1 / 26.2 / 26.3 | NeoForge |
+| 1.20.1 | Forge 47, Fabric |
+| 1.21.1 | NeoForge, Fabric |
+| 1.21.11 | NeoForge, Fabric |
+| 26.1 / 26.2 / 26.3 | NeoForge, Fabric |
+
+The Fabric files have **(Fabric)** in their name, and need
+[Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api) and
+[Forge Config API Port](https://www.curseforge.com/minecraft/mc-mods/forge-config-api-port).
 
 It's a server-side mod, and unmodified clients can join. Installing it on a client only adds the
 splash. Open source (MIT): [GitHub](https://github.com/Sablednah/Guppy).

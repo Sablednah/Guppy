@@ -24,6 +24,22 @@ export JAVA_HOME=/mnt/d/Repos/sable/CityWorld-ReForged/tools/jdk21   # jdk17 on 
 - Real mods can go in `run/mods` for a live check (GAG and ProjectE exist for 1.21.1; Time in a
   Bottle exists for 1.21.1 and 26.x).
 
+### Fabric lines
+
+The `mc<version>-fabric` branches use Loom, and the commands differ a little:
+
+```bash
+./gradlew runSelfTest                      # the shipped jar on a real production server
+./gradlew runSelfTest -PliveMods=<folder>  # the same, with every jar in that folder
+./gradlew prodClient                       # the shipped jar in a real client
+./deploy.sh                                # into that version's Fabric instance; picks its own JDK
+```
+
+- **`runSelfTest` is the proof, not `runServer -Pselftest`.** Dev runs on readable names, players don't.
+- Try new detection with Lithium in `-PliveMods`. It rewrites vanilla's tick loops.
+- 1.20.1 on WSL: put `scripts/wsl-stubs` first on the PATH, or start-up sits for ten minutes in `lshw`.
+- Dev server ports are 25680-25685, one per line (`docs/VERSIONS.md`).
+
 ### Multiplayer (the broadcast, the cooldown)
 
 The self-test has no players, so anything about who is told needs real clients. `TestClient.cmd`
@@ -76,7 +92,8 @@ between lines (dimension id, player name) live in `watch/Compat`.
 ## Branches
 
 `main` = 1.21.11, plus `mc1.20.1` (Forge 47, `legacyforge` MDG), `mc1.21.1`, `mc26.1`, `mc26.2`,
-`mc26.3`. Features land on `main` and get cherry-picked onto the others. Docs live on `main` only.
+`mc26.3`. Each has a Fabric twin named `mc<version>-fabric` (`mc1.21.11-fabric` for `main`).
+Features land on `main` and get cherry-picked onto the others. Docs live on `main` only.
 Porting notes go in `docs/VERSIONS.md`. CurseForge only.
 
 ## Tone

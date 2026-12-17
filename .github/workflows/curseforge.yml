@@ -90,7 +90,8 @@ jobs:
           fi
           failed=0
           for jar in "${jars[@]}"; do
-            # guppy-1.0.0+mc26.2.jar -> 26.2
+            # guppy-1.0.0+mc26.2.jar -> 26.2; a Fabric jar, guppy-1.0.0+mc26.2-fabric.jar -> 26.2-fabric,
+            # and the upload script reads the loader from that.
             mc="$(basename "$jar" .jar | sed -n 's/.*+mc\(.*\)$/\1/p')"
             if [ -z "$mc" ]; then
               echo "::warning::Cannot read a Minecraft version from $(basename "$jar") — skipping it."

@@ -73,9 +73,13 @@ Guppy is server-side. Unmodified clients can join. Installing it on a client onl
 
 | Minecraft | Loader | Java |
 |---|---|---|
-| 1.20.1 | Forge 47 | 17 |
-| 1.21.1 | NeoForge 21.1 | 21 |
-| 1.21.11 | NeoForge 21.11 | 21 |
-| 26.1 / 26.2 / 26.3 | NeoForge 26.x | 25 |
+| 1.20.1 | Forge 47, Fabric | 17 |
+| 1.21.1 | NeoForge 21.1, Fabric | 21 |
+| 1.21.11 | NeoForge 21.11, Fabric | 21 |
+| 26.1 / 26.2 / 26.3 | NeoForge 26.x, Fabric | 25 |
+
+On Fabric it needs [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api) and
+[Forge Config API Port](https://www.curseforge.com/minecraft/mc-mods/forge-config-api-port) on the
+server. The config file is the same one.
 
 MIT licence.
