@@ -77,8 +77,9 @@ are `guppy-<v>+mc<mc>-fabric.jar`. Fabric Loader 0.20.1 everywhere.
 Both were found on Fabric and carried to the Forge/NeoForge lines on 2026-12-17. There, the self-test
 passes on all six, and a player on 1.21.11 and 1.20.1 got past the one-minute health check with no warning
 and no false report. The owner tested the shipped 1.20.1 jar in the `1.20.1  Forge` instance, which has
-Torcherino 20.0.0, the same day: working. **Not yet run there against Lithium**, and the NeoForge self-test
-has no check of its own for either.
+Torcherino 20.0.0, the same day: working. On 1.21.1 with Lithium 0.15.4 and Time in a Bottle 6.5.4, the
+owner's crops gave no false report, and the bottle used on beetroots and wheat was logged each time. The
+NeoForge self-test still has no check of its own for either.
 
 ## Results (2026-12-17)
 
@@ -95,4 +96,6 @@ has no check of its own for either.
 - Multiplayer, on 1.21.1 with two clients: Sablednah sneak-clicked a furnace with a bottle and saw
   "Patience of a Guppy"; TestBuddy saw "Sablednah is Captain Guppy!". An edited message was used on the
   next click without a restart, and a client with no mods could join.
+- The owner played the 1.1.0 jars in the Fabric instances the same day, all caught and named: 1.20.1 with
+  Torcherino 20.0.0, 1.21.1 with Torcherino 24.1.0 and Time in a Bottle 6.5.4, 26.2 with Time in a Bottle 8.0.0.
 - Not tried on Fabric: Gadgets Against Grind, ProjectE, and multiplayer on the other five lines.
