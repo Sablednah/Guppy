@@ -38,12 +38,13 @@ if [ -z "${JAVA_HOME:-}" ]; then
 fi
 export PATH="$JAVA_HOME/bin:$PATH"
 
+# CurseForge moved its data to D:\minecraft on 2026-11-03.
 case "$MC_VERSION" in
     1.20.1)  DEFAULT_INSTANCE="1.20.1  Forge" ;;
     1.21.11) DEFAULT_INSTANCE="Standards" ;;
     *)       DEFAULT_INSTANCE="$MC_VERSION" ;;
 esac
-INSTANCE="${GUPPY_INSTANCE:-/mnt/c/Users/darre/curseforge/minecraft/Instances/$DEFAULT_INSTANCE}"
+INSTANCE="${GUPPY_INSTANCE:-/mnt/d/minecraft/Instances/$DEFAULT_INSTANCE}"
 MODS="$INSTANCE/mods"
 
 # Family convention: an instance whose root holds .sablecraft-no-deploy never takes a dev jar, not
