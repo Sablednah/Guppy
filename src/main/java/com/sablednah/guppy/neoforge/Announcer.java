@@ -19,7 +19,6 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
  * Tells the player. The joke half of the mod: a line from the configured pool, in chat and on the
@@ -36,7 +35,7 @@ public final class Announcer {
     public static void announce(Sessions.Session s) {
         // Only ever about somebody using it right now (see Session.target): never a guess.
         if (s.target == null) return;
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        MinecraftServer server = GuppyEvents.server();
         if (server == null) return;
         long now = Sessions.now();
         Long last = LAST_TOLD.get(s.target);

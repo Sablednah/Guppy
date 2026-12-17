@@ -46,3 +46,5 @@ build-win-*/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+
+runClient/

@@ -1,5 +1,6 @@
 package com.sablednah.guppy.watch;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -14,6 +15,11 @@ public final class Compat {
 
     public static String dimension(ResourceKey<Level> level) {
         return level.identifier().toString();
+    }
+
+    /** An id of ours. */
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath("guppy", path);
     }
 
     public static String name(Player player) {
