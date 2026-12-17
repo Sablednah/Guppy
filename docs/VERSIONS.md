@@ -34,8 +34,7 @@ Ported 2026-10-21. The hooked call sites (see CLAUDE.md) have the same shape on 
 - `ForgeConfigSpec.defineListAllowEmpty` has no element-supplier overload.
 - Every mod jar needs a `pack.mcmeta` (`pack_format` 15). Without one, Forge shows "failed to load a
   valid ResourcePackInfo" on the loading screen. The NeoForge lines don't need one.
-- The production jar has only been checked by its refmap. It still needs a run in the
-  `1.20.1  Forge` instance.
+- The production jar was tested by the owner in the `1.20.1  Forge` instance on 2026-12-17: working.
 
 # Fabric
 
@@ -77,7 +76,8 @@ are `guppy-<v>+mc<mc>-fabric.jar`. Fabric Loader 0.20.1 everywhere.
 
 Both were found on Fabric and carried to the Forge/NeoForge lines on 2026-12-17. There, the self-test
 passes on all six, and a player on 1.21.11 and 1.20.1 got past the one-minute health check with no warning
-and no false report. **Not yet run there against Lithium or a real Torcherino**, and the NeoForge self-test
+and no false report. The owner tested the shipped 1.20.1 jar in the `1.20.1  Forge` instance, which has
+Torcherino 20.0.0, the same day: working. **Not yet run there against Lithium**, and the NeoForge self-test
 has no check of its own for either.
 
 ## Results (2026-12-17)

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - Fabric, for the same six Minecraft versions. Needs Fabric API and Forge Config API Port. Same
   features, same config file.
