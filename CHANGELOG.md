@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- Fabric, for the same six Minecraft versions. Needs Fabric API and Forge Config API Port. Same
+  features, same config file.
+- Forge and NeoForge: a Torcherino's extra block-entity ticks are caught. 1.0.0 only saw its random ticks.
+- Forge and NeoForge: with Lithium (or a port of it) installed, vanilla's own random ticks are still told
+  apart from extra ones.
+
 ## 1.0.0
 
 First release.
