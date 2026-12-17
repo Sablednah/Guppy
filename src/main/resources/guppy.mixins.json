@@ -4,6 +4,7 @@
   "package": "com.sablednah.guppy.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "BaseEntityBlockMixin",
     "BlockStateBaseMixin",
     "ItemStackMixin",
     "LevelMixin",
