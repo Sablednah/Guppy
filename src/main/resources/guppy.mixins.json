@@ -4,10 +4,16 @@
   "package": "com.sablednah.guppy.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "BaseEntityBlockMixin",
     "BlockStateBaseMixin",
     "ItemStackMixin",
     "LevelMixin",
-    "ServerLevelMixin"
+    "ServerLevelMixin",
+    "fabric.BlockItemMixin",
+    "fabric.CommandsMixin"
+  ],
+  "client": [
+    "fabric.SplashManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 0
