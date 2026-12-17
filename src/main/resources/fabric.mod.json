@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": ["${mod_authors}"],
+  "contact": {
+    "homepage": "${mod_homepage}",
+    "sources": "${mod_homepage}",
+    "issues": "${mod_homepage}/issues"
+  },
+  "license": "${mod_license}",
+  "icon": "guppy-icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.sablednah.guppy.Guppy"]
+  },
+  "mixins": ["guppy.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16",
+    "fabric-api": "*",
+    "forgeconfigapiport": "${forge_config_api_port_range}",
+    "minecraft": "${fabric_minecraft_version_range}",
+    "java": ">=17"
+  }
+}

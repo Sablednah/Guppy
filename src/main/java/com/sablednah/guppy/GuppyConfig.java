@@ -52,7 +52,7 @@ public final class GuppyConfig {
                         "The message, or a pool of messages to pick from.",
                         "  {player} - the player's name    {what} - the item, entity or block doing it",
                         "  &-codes colour it (&6 gold, &b aqua, &o italic, ...). Without any, it is shown in aqua.")
-                .defineListAllowEmpty("messages", List.of("Patience of a Guppy", "Captain Guppy!"),
+                .defineListAllowEmpty(List.of("messages"), () -> List.of("Patience of a Guppy", "Captain Guppy!"),
                         o -> o instanceof String);
         RANDOM = B.comment("Pick a message from the pool at random. When false, the first one is always used.")
                 .define("random", true);
@@ -80,7 +80,7 @@ public final class GuppyConfig {
         BROADCAST_MESSAGES = B.comment(
                         "The call-out, or a pool to pick from. {player}, {what} and &-codes work as above.",
                         "The random setting above applies here too.")
-                .defineListAllowEmpty("messages", List.of("{player} has the patience of a guppy", "{player} is Captain Guppy!"),
+                .defineListAllowEmpty(List.of("messages"), () -> List.of("{player} has the patience of a guppy", "{player} is Captain Guppy!"),
                         o -> o instanceof String);
         B.pop();
 
@@ -94,8 +94,8 @@ public final class GuppyConfig {
         LOG_COMMANDS = B.comment("Also log the commands below, which change the tick rate for everyone.")
                 .define("logCommands", true);
         COMMANDS = B.comment("Command prefixes to log (without the slash, any case).")
-                .defineListAllowEmpty("commands",
-                        List.of("tick rate", "tick sprint", "tick step", "tick freeze", "tick unfreeze",
+                .defineListAllowEmpty(List.of("commands"),
+                        () -> List.of("tick rate", "tick sprint", "tick step", "tick freeze", "tick unfreeze",
                                 "gamerule randomTickSpeed", "gamerule random_tick_speed"),
                         o -> o instanceof String);
         B.pop();
@@ -109,7 +109,7 @@ public final class GuppyConfig {
                         "Never reported, logged or messaged: things that speed up growth but nobody would call impatient.",
                         "Globs (* = anything, any case), each tried against the mod id, the id of the item, entity or",
                         "block doing it, and the class asking for the tick. \"torcherino\" with no star is that mod only.")
-                .defineListAllowEmpty("exclude", List.of(
+                .defineListAllowEmpty(List.of("exclude"), () -> List.of(
                         "*sprinkler*", "*watering_can*", "*wateringcan*", "*twerk*",
                         "*growth_accelerator*", "*growthaccelerator*", "*growth_crystal*", "*fertiliz*"),
                         o -> o instanceof String);

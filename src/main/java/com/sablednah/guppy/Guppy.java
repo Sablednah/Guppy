@@ -6,13 +6,10 @@ import com.sablednah.guppy.watch.Exclusions;
 import com.sablednah.guppy.watch.Sessions;
 import com.sablednah.guppy.watch.TickWatch;
 
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.common.Mod;
+import fuzs.forgeconfigapiport.api.config.v2.ForgeConfigRegistry;
+import fuzs.forgeconfigapiport.api.config.v2.ModConfigEvents;
+import net.fabricmc.api.ModInitializer;
 import net.minecraftforge.fml.config.ModConfig;
-import net.minecraftforge.fml.event.config.ModConfigEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
 /**
  * Guppy: for players with the patience of a guppy.
@@ -25,29 +22,27 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
  * <p>Detection is of the ticks themselves, not of any particular item: see
  * {@link com.sablednah.guppy.watch.TickWatch}. Server-side; a client only needs it for the splash.</p>
  */
-@Mod(Guppy.MODID)
-public final class Guppy {
+public final class Guppy implements ModInitializer {
 
     public static final String MODID = "guppy";
 
-    public Guppy() {
-        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, GuppyConfig.SPEC);
-        modEventBus.addListener(Guppy::onConfigLoad);
-        modEventBus.addListener(Guppy::onConfigReload);
-        MinecraftForge.EVENT_BUS.register(GuppyEvents.class);
-        Sessions.onStart(Announcer::announce);
-
+    /** FABRIC LINES: the common entrypoint, named in fabric.mod.json. */
+    @Override
+    public void onInitialize() {
         // Which build, not just which release. Same format across the family of mods.
         Sessions.LOG.info("Guppy {}", BuildInfo.describe());
-    }
 
-    private static void onConfigLoad(ModConfigEvent.Loading event) {
-        if (event.getConfig().getSpec() == GuppyConfig.SPEC) apply();
-    }
+        GuppyEvents.register();
+        Sessions.onStart(Announcer::announce);
 
-    private static void onConfigReload(ModConfigEvent.Reloading event) {
-        if (event.getConfig().getSpec() == GuppyConfig.SPEC) apply();
+        // Listening before registering: Forge Config API Port loads a common config as it is registered.
+        ModConfigEvents.loading(MODID).register(config -> {
+            if (config.getSpec() == GuppyConfig.SPEC) apply();
+        });
+        ModConfigEvents.reloading(MODID).register(config -> {
+            if (config.getSpec() == GuppyConfig.SPEC) apply();
+        });
+        ForgeConfigRegistry.INSTANCE.register(MODID, ModConfig.Type.COMMON, GuppyConfig.SPEC);
     }
 
     private static void apply() {

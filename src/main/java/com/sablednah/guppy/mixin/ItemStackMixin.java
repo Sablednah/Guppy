@@ -2,8 +2,9 @@ package com.sablednah.guppy.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.sablednah.guppy.watch.TickWatch;
 
 import net.minecraft.world.entity.Entity;
@@ -18,11 +19,12 @@ import net.minecraft.world.level.Level;
 @Mixin(ItemStack.class)
 abstract class ItemStackMixin {
 
-    @Redirect(method = "inventoryTick", at = @At(value = "INVOKE",
+    @WrapOperation(method = "inventoryTick", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/item/Item;inventoryTick(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;IZ)V"))
-    private void guppy$itemTick(Item item, ItemStack stack, Level level, Entity holder, int slot, boolean selected) {
+    private void guppy$itemTick(Item item, ItemStack stack, Level level, Entity holder, int slot, boolean selected,
+            Operation<Void> original) {
         if (level.isClientSide()) {
-            item.inventoryTick(stack, level, holder, slot, selected);
+            original.call(item, stack, level, holder, slot, selected);
             return;
         }
         ItemStack previousStack = TickWatch.tickingStack;
@@ -30,7 +32,7 @@ abstract class ItemStackMixin {
         TickWatch.tickingStack = stack;
         TickWatch.stackHolder = holder;
         try {
-            item.inventoryTick(stack, level, holder, slot, selected);
+            original.call(item, stack, level, holder, slot, selected);
         } finally {
             TickWatch.tickingStack = previousStack;
             TickWatch.stackHolder = previousHolder;

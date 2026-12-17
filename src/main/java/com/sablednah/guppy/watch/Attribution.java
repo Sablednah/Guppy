@@ -3,10 +3,10 @@ package com.sablednah.guppy.watch;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.forgespi.language.IModFileInfo;
-import net.minecraftforge.forgespi.language.ModFileScanData;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
 
 /**
  * Which mod's code asked for an extra tick: the first frame on the stack that is not Minecraft,
@@ -25,10 +25,12 @@ public final class Attribution {
 
     private static final String[] SKIP = {
             "java.", "jdk.", "sun.", "com.sun.",
-            "net.minecraft.", "com.mojang.", "net.neoforged.", "net.minecraftforge.", "cpw.mods.",
+            "net.minecraft.", "com.mojang.", "net.fabricmc.", "net.neoforged.", "net.minecraftforge.",
             "org.spongepowered.", "com.llamalad7.", "it.unimi.", "com.google.",
             "com.sablednah.guppy.",
     };
+    /** Fabric API is some fifty small mods: {@code fabric-lifecycle-events-v1} and so on. */
+    private static final Pattern FABRIC_API_MODULE = Pattern.compile("fabric-.*-v\\d+");
     /** The self-test plays an accelerator, so it must not be skipped as one of ours. */
     private static final String SELF_TEST = "com.sablednah.guppy.neoforge.SelfTest";
 
@@ -59,50 +61,29 @@ public final class Attribution {
     }
 
     private static boolean isVanillaMod(String mod) {
-        return "minecraft".equals(mod) || "neoforge".equals(mod) || "forge".equals(mod);
+        return "minecraft".equals(mod) || "java".equals(mod) || "fabricloader".equals(mod)
+                || "mixinextras".equals(mod) || "fabric-api".equals(mod) || FABRIC_API_MODULE.matcher(mod).matches();
     }
 
     /**
-     * The mod a class came from, by its package. Built once, on the first acceleration, from the
-     * loader's scan of every mod jar, which every line has; how a class maps to its jar at run time
-     * is the part that keeps changing between loader versions.
+     * The mod a class came from. FABRIC LINES: the loader can look a file up inside each mod, so the mod
+     * that contains the class file is the answer, a library nested in another mod's jar included. Every
+     * mod is asked, but only once per class, and only when an acceleration starts.
      */
-    static String modOf(Class<?> c) {
+    public static String modOf(Class<?> c) {
         return MOD_OF.computeIfAbsent(c, Attribution::lookUp);
     }
 
-    private static Map<String, String> packages;
-
     private static String lookUp(Class<?> c) {
-        if (c.getName().startsWith(SELF_TEST)) return "guppy-selftest";
-        if (packages == null) packages = scanPackages();
-        String pkg = c.getPackageName();
-        while (!pkg.isEmpty()) {
-            String mod = packages.get(pkg);
-            if (mod != null) return mod;
-            int dot = pkg.lastIndexOf('.');
-            pkg = dot < 0 ? "" : pkg.substring(0, dot);
+        String name = c.getName();
+        if (name.startsWith(SELF_TEST)) return "guppy-selftest";
+        // A lambda's class (Foo$$Lambda/0x...) has no file; the class it was written in has.
+        int lambda = name.indexOf("$$Lambda");
+        if (lambda > 0) name = name.substring(0, lambda);
+        String file = name.replace('.', '/') + ".class";
+        for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
+            if (mod.findPath(file).isPresent()) return mod.getMetadata().getId();
         }
         return "unknown";
-    }
-
-    private static Map<String, String> scanPackages() {
-        Map<String, String> map = new HashMap<>();
-        for (ModFileScanData scan : ModList.get().getAllScanData()) {
-            String mod = null;
-            for (IModFileInfo file : scan.getIModInfoData()) {
-                if (!file.getMods().isEmpty()) {
-                    mod = file.getMods().get(0).getModId();
-                    break;
-                }
-            }
-            if (mod == null) continue;
-            for (ModFileScanData.ClassData data : scan.getClasses()) {
-                String name = data.clazz().getClassName();
-                int dot = name.lastIndexOf('.');
-                if (dot > 0) map.putIfAbsent(name.substring(0, dot), mod);
-            }
-        }
-        return map;
     }
 }
