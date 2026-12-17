@@ -6,48 +6,43 @@ import java.util.List;
 import com.sablednah.guppy.watch.Sessions;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
 
 /**
- * The self-test's second half, run only when real accelerator mods are in {@code run/mods}: their
- * own entities and items, doing what they do, against a furnace each. Nothing here is compiled
+ * The self-test's second half, run only when real accelerator mods are loaded ({@code -PliveMods}): their
+ * own entities and blocks, doing what they do, against a furnace each. Nothing here is compiled
  * against them; everything is found by registry id, so a line without them simply skips it.
  *
  * <ul>
- *     <li>Any entity type whose id has "accelerat" in it (Time in a Bottle, Temporal Pouch) is
- *         summoned on a furnace with every NBT key either mod reads.</li>
- *     <li>ProjectE's {@code watch_of_flowing_time} goes, switched on, into a creative fake player's hotbar
- *         beside a furnace, and that inventory is ticked the way a player's is.</li>
+ *     <li>Any entity type whose id has "accelerat" in it (Time in a Bottle) is summoned on a furnace with
+ *         every NBT key such a mod reads.</li>
+ *     <li>A {@code torcherino:torcherino} is put beside a furnace, switched on through its own NBT.</li>
  * </ul>
+ *
+ * <p>FABRIC LINES: there is no ProjectE or Gadgets Against Grind here. The item route is played by
+ * {@link SelfTestWatch} instead.</p>
  */
 final class LiveMods {
 
     /** What we expect to see in a session's "what", one per accelerator found. */
     record Expectation(String label, String whatContains) {}
 
-    private static final BlockPos WATCH_FURNACE = new BlockPos(20, 200, 4);
+    private static final BlockPos TORCH = new BlockPos(20, 200, 4);
 
     private static final List<Expectation> EXPECTED = new ArrayList<>();
-    private static FakePlayer watcher;
 
     private LiveMods() {}
 
     /** Sets everything up; returns false if there is nothing to test. */
     static boolean start(MinecraftServer server) {
         EXPECTED.clear();
-        watcher = null;
         ServerLevel level = server.overworld();
         level.setChunkForced(1, 0, true);
         int x = 8;
@@ -74,17 +69,18 @@ final class LiveMods {
             EXPECTED.add(new Expectation(id, "entity " + id));
         }
 
-        Item watch = item("projecte:watch_of_flowing_time");
-        DataComponentType<?> active = component("projecte:active");
-        if (watch != null && active != null) {
-            level.setBlock(WATCH_FURNACE, Blocks.FURNACE.defaultBlockState(), 3);
-            watcher = FakePlayerFactory.getMinecraft(level);
-            watcher.setGameMode(GameType.CREATIVE);
-            watcher.setPos(WATCH_FURNACE.getX() + 1.5, WATCH_FURNACE.getY(), WATCH_FURNACE.getZ() + 0.5);
-            ItemStack stack = new ItemStack(watch);
-            set(stack, active, Boolean.TRUE);
-            watcher.getInventory().setItem(0, stack);
-            EXPECTED.add(new Expectation("Watch of Flowing Time in a player's hotbar", "item projecte:watch_of_flowing_time"));
+        for (Block block : BuiltInRegistries.BLOCK) {
+            String id = BuiltInRegistries.BLOCK.getKey(block).toString();
+            if (!id.equals("torcherino:torcherino")) continue;
+            level.setBlock(TORCH.below(), Blocks.STONE.defaultBlockState(), 3);
+            level.setBlock(TORCH.east(), Blocks.FURNACE.defaultBlockState(), 3);
+            // Redstone mode 2 is "always on"; one block each way, at speed 1.
+            String command = "setblock " + TORCH.getX() + " " + TORCH.getY() + " " + TORCH.getZ() + " " + id
+                    + "{XRange:1,ZRange:1,YRange:1,Speed:1,RedstoneMode:2,Active:1b}";
+            Sessions.LOG.info("Self-test (live): /{}", command);
+            level.setBlock(TORCH, Blocks.AIR.defaultBlockState(), 3);
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
+            EXPECTED.add(new Expectation(id, "block " + id));
         }
         return !EXPECTED.isEmpty();
     }
@@ -108,36 +104,7 @@ final class LiveMods {
         return level.addFreshEntity(entity);
     }
 
-    /** A player's inventory ticks from its connection, which a fake player has none of. */
-    static void tick() {
-        if (watcher != null) watcher.getInventory().tick();
-    }
-
     static List<Expectation> expected() {
         return EXPECTED;
-    }
-
-    static void stop() {
-        if (watcher != null) watcher.getInventory().clearContent();
-        watcher = null;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T> void set(ItemStack stack, DataComponentType<?> type, T value) {
-        stack.set((DataComponentType<T>) type, value);
-    }
-
-    private static Item item(String id) {
-        for (Item i : BuiltInRegistries.ITEM) {
-            if (BuiltInRegistries.ITEM.getKey(i).toString().equals(id)) return i;
-        }
-        return null;
-    }
-
-    private static DataComponentType<?> component(String id) {
-        for (DataComponentType<?> t : BuiltInRegistries.DATA_COMPONENT_TYPE) {
-            if (id.equals(String.valueOf(BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(t)))) return t;
-        }
-        return null;
     }
 }
