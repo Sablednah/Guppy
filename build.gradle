@@ -1,7 +1,10 @@
+// Guppy on FABRIC (26.1). Minecraft 26.x ships unobfuscated, so this is Loom's no-remap plugin: no mappings,
+// mods on the plain configurations, and the jar that is built is the jar that ships. What differs from the
+// NeoForge lines is the loader layer (events, config, mod lookup), not Minecraft.
+// Set up as SableCraft Standards' and CityWorld's Fabric lines are.
 plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
     id 'java-library'
-    id 'maven-publish'
-    id 'net.neoforged.moddev' version '2.0.144'
     id 'idea'
 }
 
@@ -9,89 +12,102 @@ tasks.named('wrapper', Wrapper).configure {
     distributionType = Wrapper.DistributionType.BIN
 }
 
-// The jar carries the Minecraft version it was built against. Every line shares a mod version, and
-// six files all called guppy-1.0.0.jar would be indistinguishable in a mods folder or on a releases
-// page. The mod's own version (in neoforge.mods.toml) stays a plain ${mod_version}.
 // TestClient.cmd builds each Windows client in its own build-win-<name>/, so it never tries to
 // replace a jar the running WSL dev server holds open (AccessDeniedException on drvfs).
 if (project.hasProperty('winClient')) {
     layout.buildDirectory = layout.projectDirectory.dir("build-win-${project.winClient}")
 }
 
-version = "${mod_version}+mc${minecraft_version}"
+// The jar names its Minecraft version AND its loader: guppy-1.0.0+mc26.1.2-fabric.jar sits beside
+// guppy-1.0.0+mc26.1.2.jar (NeoForge) on a releases page. The upload script reads the suffix.
+version = "${mod_version}+mc${minecraft_version}-fabric"
 group = mod_group_id
 
 base {
     archivesName = mod_id
 }
 
-// 26.x ships the java-runtime-epsilon JRE (Java 25) to players.
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
-neoForge {
-    version = project.neo_version
+repositories {
+    // Forge Config API Port: NeoForge's ModConfigSpec on Fabric, from its author's own maven.
+    maven { name = 'Fuzs'; url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/' }
+}
 
-    if (project.parchment_minecraft_version?.trim() && project.parchment_mappings_version?.trim()) {
-        parchment {
-            minecraftVersion = project.parchment_minecraft_version
-            mappingsVersion = project.parchment_mappings_version
-        }
+loom {
+    // Classes and resources are one mod: without this the dev loader finds guppy's fabric.mod.json but not
+    // its classes, and Attribution could not name them.
+    mods {
+        "${mod_id}" { sourceSet sourceSets.main }
     }
-
     runs {
-        client {
-            client()
-            // Join the dev server straight from the launcher:  ./gradlew runClient -PguppyJoin
-            if (project.hasProperty('guppyJoin')) {
-                programArguments.addAll '--quickPlayMultiplayer', "127.0.0.1:${project.dev_server_port}".toString()
-            }
+        server {
+            runDir = 'run'
+            programArgs '--nogui', '--port', project.dev_server_port
+            // ./gradlew runServer -Pselftest, as on the NeoForge lines. A -D on the gradlew line
+            // would set it on Gradle's JVM instead.
+            if (project.hasProperty('selftest')) vmArg '-Dguppy.selftest=true'
         }
+        client { runDir = 'runClient' }
 
         // Dev clients for multiplayer testing, launched from Windows by TestClient.cmd: you, TestBuddy
-        // as everyone else, and TestThird as a bystander. Offline names against the
-        // online-mode=false dev server. Own game directories, so they never fight the server over
-        // logs/latest.log.
-        clientMain {
-            client()
-            programArguments.addAll '--username', 'Sablednah',
-                    '--quickPlayMultiplayer', "127.0.0.1:${project.dev_server_port}".toString()
-            gameDirectory = file('runMain')
-        }
-        clientBuddy {
-            client()
-            programArguments.addAll '--username', 'TestBuddy',
-                    '--quickPlayMultiplayer', "127.0.0.1:${project.dev_server_port}".toString()
-            gameDirectory = file('runBuddy')
-        }
-        clientThird {
-            client()
-            programArguments.addAll '--username', 'TestThird',
-                    '--quickPlayMultiplayer', "127.0.0.1:${project.dev_server_port}".toString()
-            gameDirectory = file('runThird')
-        }
-
-        server {
-            server()
-            programArgument '--nogui'
-            // ./gradlew runServer -Pselftest -- runs SelfTest once the server has started, logs a
-            // pass/fail block and stops the server. A -D on the gradlew line would set it on
-            // Gradle's JVM instead.
-            if (project.hasProperty('selftest')) {
-                systemProperty 'guppy.selftest', 'true'
+        // as everyone else, and TestThird as a bystander. Offline names against the online-mode=false
+        // dev server, each in its own game directory.
+        [clientMain: ['Sablednah', 'runMain'], clientBuddy: ['TestBuddy', 'runBuddy'],
+         clientThird: ['TestThird', 'runThird']].each { name, who ->
+            create(name) {
+                client()
+                runDir = who[1]
+                programArgs '--username', who[0],
+                        '--quickPlayMultiplayer', "127.0.0.1:${project.dev_server_port}".toString()
             }
         }
-
-        configureEach {
-            systemProperty 'forge.logging.markers', 'REGISTRIES'
-            logLevel = org.slf4j.event.Level.DEBUG
-        }
     }
+}
 
-    mods {
-        "${mod_id}" {
-            sourceSet(sourceSets.main)
-        }
-    }
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+    // Config: NeoForge's ModConfigSpec on Fabric, so GuppyConfig and config/guppy-common.toml are the
+    // same on every loader. A REQUIRED dependency (declared in fabric.mod.json), not bundled, as
+    // Standards and Factions have it: two copies nested in different mods is a version fight nobody can see.
+    implementation "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forge_config_api_port_version}"
+}
+
+// The self-test against the SHIPPED jar, on Fabric's real loader:
+//
+//   ./gradlew runSelfTest                        Guppy, Fabric API and the config library alone
+//   ./gradlew runSelfTest -PliveMods=<folder>    and every jar in that folder (Time in a Bottle,
+//                                                Torcherino, C2ME, Lithium: see docs/VERSIONS.md on main)
+//
+// This is the one that counts: the dev run (runServer -Pselftest) runs the classes directory and never
+// loads the jar. Never put real mods in run/mods: both runs would load that folder.
+configurations {
+    prodRuntimeMods { transitive = false }
+}
+dependencies {
+    prodRuntimeMods "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    prodRuntimeMods "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forge_config_api_port_version}"
+}
+tasks.register('runSelfTest', net.fabricmc.loom.task.prod.ServerProductionRunTask) {
+    runDir = file('run')
+    mods.from(configurations.prodRuntimeMods)
+    if (project.hasProperty('liveMods')) mods.from(fileTree(project.property('liveMods')) { include '*.jar' })
+    jvmArgs.add('-Dguppy.selftest=true')
+    programArgs.addAll('--nogui', '--port', project.dev_server_port)
+}
+
+// The shipped jar in a real client, for the one client mixin (the splash). Guppy logs whether the splash
+// is in the list; nothing else on a server run ever loads a client class.
+//   ./gradlew prodClient
+tasks.register('prodClient', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    runDir = file('runClient')
+    useXVFB = false
+    mods.from(configurations.prodRuntimeMods)
+    jvmArgs.add('-Dguppy.selftest=true')
+    programArgs.addAll('--username', 'GuppyDev')
 }
 
 // ---------------------------------------------------------------------------
@@ -119,33 +135,31 @@ var buildTime = commitEpoch
         : "unknown"
 logger.lifecycle("Build stamp: ${buildCommit} on ${buildBranch} at ${buildTime}")
 
-// Expand mod metadata into the generated neoforge.mods.toml, and the build stamp into
-// /guppy/build.properties (namespaced: a bare /build.properties would collide with other mods').
+// The build stamp goes into /guppy/build.properties (namespaced: a bare /build.properties would collide
+// with other mods'). fabric.mod.json expands in processResources below.
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
     var replaceProperties = [
-            minecraft_version      : minecraft_version,
-            minecraft_version_range: minecraft_version_range,
-            neo_version            : neo_version,
-            neo_version_range      : neo_version_range,
-            loader_version_range   : loader_version_range,
-            mod_id                 : mod_id,
-            mod_name               : mod_name,
-            mod_license            : mod_license,
-            mod_version            : mod_version,
-            mod_authors            : mod_authors,
-            mod_description        : mod_description,
-            mod_homepage           : mod_homepage,
-            build_commit           : buildCommit,
-            build_branch           : buildBranch,
-            build_time             : buildTime,
+            mod_version : mod_version,
+            build_commit: buildCommit,
+            build_branch: buildBranch,
+            build_time  : buildTime,
     ]
     inputs.properties replaceProperties
     expand replaceProperties
     from "src/main/templates"
-    into "build/generated/sources/modMetadata"
+    into layout.buildDirectory.dir("generated/sources/modMetadata")
 }
 sourceSets.main.resources.srcDir generateModMetadata
-neoForge.ideSyncTask generateModMetadata
+
+processResources {
+    var props = [mod_id: mod_id, mod_name: mod_name, mod_version: mod_version,
+                 mod_description: mod_description, mod_license: mod_license,
+                 mod_authors: mod_authors, mod_homepage: mod_homepage,
+                 fabric_minecraft_version_range: fabric_minecraft_version_range,
+                 forge_config_api_port_range: forge_config_api_port_range]
+    inputs.properties props
+    filesMatching('fabric.mod.json') { expand props }
+}
 
 // The same stamp on the manifest, for reading a jar from a shell without loading it.
 tasks.named('jar', Jar) {
@@ -157,19 +171,6 @@ tasks.named('jar', Jar) {
                 "Build-Branch"          : buildBranch,
                 "Build-Time"            : buildTime,
         ])
-    }
-}
-
-publishing {
-    publications {
-        register('mavenJava', MavenPublication) {
-            from components.java
-        }
-    }
-    repositories {
-        maven {
-            url "file://${project.projectDir}/repo"
-        }
     }
 }
 
