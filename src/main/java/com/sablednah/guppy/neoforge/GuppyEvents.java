@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import com.mojang.brigadier.ParseResults;
 import com.sablednah.guppy.GuppyConfig;
 import com.sablednah.guppy.watch.Compat;
 import com.sablednah.guppy.watch.Recent;
@@ -11,25 +12,29 @@ import com.sablednah.guppy.watch.Sessions;
 import com.sablednah.guppy.watch.TickWatch;
 
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.CommandEvent;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.neoforged.neoforge.event.server.ServerStartingEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 
-/** The game-bus side: server lifecycle, the once-a-second sweep, who touched what, and commands. */
+/**
+ * The loader side: server lifecycle, the once-a-second sweep, who touched what, and commands.
+ *
+ * <p>FABRIC LINES: Fabric API's callbacks, and two mixins (in {@code mixin/fabric}) for the two things
+ * it has no callback for: a block being placed, and a command being run.</p>
+ */
 public final class GuppyEvents {
 
     /** A minute of play with somebody online, then check both vanilla passes have been seen. */
@@ -38,6 +43,9 @@ public final class GuppyEvents {
     private static List<String> commandPrefixes = List.of();
     private static int ticksWithPlayers;
     private static boolean healthChecked;
+    private static MinecraftServer server;
+    /** For the self-test: how many commands the log has taken. */
+    static int commandsLogged;
 
     private GuppyEvents() {}
 
@@ -50,34 +58,48 @@ public final class GuppyEvents {
         commandPrefixes = List.copyOf(prefixes);
     }
 
-    @SubscribeEvent
-    public static void onServerStarting(ServerStartingEvent event) {
-        TickWatch.serverStarting(event.getServer().getRunningThread());
+    public static void register() {
+        ServerLifecycleEvents.SERVER_STARTING.register(GuppyEvents::onServerStarting);
+        ServerLifecycleEvents.SERVER_STARTED.register(GuppyEvents::onServerStarted);
+        ServerLifecycleEvents.SERVER_STOPPING.register(s -> Sessions.serverStopping());
+        ServerLifecycleEvents.SERVER_STOPPED.register(s -> onServerStopped());
+        ServerTickEvents.END_SERVER_TICK.register(GuppyEvents::onServerTick);
+        CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> GuppyCommands.register(dispatcher));
+        // Ahead of everybody else: the first listener to answer ends the round, so a bottle or a pouch
+        // built on this same callback would otherwise hide the click that started it.
+        UseBlockCallback.EVENT.addPhaseOrdering(Compat.id("first"), Event.DEFAULT_PHASE);
+        UseBlockCallback.EVENT.register(Compat.id("first"), (player, level, hand, hit) -> {
+            if (player instanceof ServerPlayer p) onRightClickBlock(p, hand, hit);
+            return InteractionResult.PASS;
+        });
+        if (SelfTest.requested()) SelfTest.register();
+    }
+
+    /** The running server, or null. */
+    static MinecraftServer server() {
+        return server;
+    }
+
+    private static void onServerStarting(MinecraftServer starting) {
+        server = starting;
+        TickWatch.serverStarting(starting.getRunningThread());
         ticksWithPlayers = 0;
         healthChecked = false;
     }
 
-    @SubscribeEvent
-    public static void onServerStarted(ServerStartedEvent event) {
-        Sessions.serverStarted(event.getServer());
-        if (SelfTest.requested()) SelfTest.start(event.getServer());
+    private static void onServerStarted(MinecraftServer started) {
+        Sessions.serverStarted(started);
+        if (SelfTest.requested()) SelfTest.start(started);
     }
 
-    @SubscribeEvent
-    public static void onServerStopping(ServerStoppingEvent event) {
-        Sessions.serverStopping();
-    }
-
-    @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    private static void onServerStopped() {
+        server = null;
         TickWatch.serverStopped();
         Recent.clear();
         Announcer.clear();
     }
 
-    @SubscribeEvent
-    public static void onServerTick(ServerTickEvent.Post event) {
-        MinecraftServer server = event.getServer();
+    private static void onServerTick(MinecraftServer server) {
         if (server.getTickCount() % 20 == 0) Sessions.sweep();
         if (!healthChecked && server.getPlayerCount() > 0 && ++ticksWithPlayers >= HEALTH_CHECK_TICKS) {
             healthChecked = true;
@@ -101,28 +123,28 @@ public final class GuppyEvents {
         }
     }
 
-    @SubscribeEvent
-    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        ItemStack held = event.getItemStack();
+    private static void onRightClickBlock(ServerPlayer player, InteractionHand hand, BlockHitResult hit) {
+        ItemStack held = player.getItemInHand(hand);
         String item = held.isEmpty() ? Recent.EMPTY_HAND : BuiltInRegistries.ITEM.getKey(held.getItem()).toString();
-        Recent.clicked(player.level().dimension(), event.getPos(),
+        Recent.clicked(player.level().dimension(), hit.getBlockPos(),
                 new Recent.Touch(player.getUUID(), Compat.name(player), item, Sessions.now()));
     }
 
-    @SubscribeEvent
-    public static void onPlace(BlockEvent.EntityPlaceEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !(event.getLevel() instanceof ServerLevel level)) return;
-        String block = BuiltInRegistries.BLOCK.getKey(event.getPlacedBlock().getBlock()).toString();
-        Recent.placed(level.dimension(), event.getPos(),
+    /** From {@code BlockItemMixin}: a player has put a block down. */
+    public static void onPlace(ServerPlayer player, Level level, BlockPos pos, BlockState placed) {
+        String block = BuiltInRegistries.BLOCK.getKey(placed.getBlock()).toString();
+        Recent.placed(level.dimension(), pos,
                 new Recent.Touch(player.getUUID(), Compat.name(player), block, Sessions.now()));
     }
 
-    /** {@code /tick rate 100} and friends speed up the whole server; that belongs in the same log. */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onCommand(CommandEvent event) {
-        if (event.isCanceled() || !GuppyConfig.LOG_COMMANDS.get() || commandPrefixes.isEmpty()) return;
-        String command = normalise(event.getParseResults().getReader().getString());
+    /**
+     * From {@code CommandsMixin}. {@code /tick rate 100} and friends speed up the whole server; that
+     * belongs in the same log.
+     */
+    public static void onCommand(ParseResults<CommandSourceStack> parsed) {
+        if (!GuppyConfig.LOG_COMMANDS.get() || commandPrefixes.isEmpty()) return;
+        String typed = parsed.getReader().getString();
+        String command = normalise(typed);
         boolean watched = false;
         for (String prefix : commandPrefixes) {
             if (command.equals(prefix) || command.startsWith(prefix + " ")) {
@@ -131,17 +153,13 @@ public final class GuppyEvents {
             }
         }
         if (!watched) return;
-        CommandSourceStack source = event.getParseResults().getContext().getSource();
+        CommandSourceStack source = parsed.getContext().getSource();
         Vec3 at = source.getPosition();
+        commandsLogged++;
         Sessions.LOG.info("Tick command | who: {} | command: /{} | where: {} {} {} {} | when: {}",
-                source.getTextName(), event.getParseResults().getReader().getString().replaceFirst("^/", ""),
+                source.getTextName(), typed.replaceFirst("^/", ""),
                 Compat.dimension(source.getLevel().dimension()), (int) Math.floor(at.x), (int) Math.floor(at.y),
                 (int) Math.floor(at.z), Sessions.timestamp());
-    }
-
-    @SubscribeEvent
-    public static void onRegisterCommands(RegisterCommandsEvent event) {
-        GuppyCommands.register(event.getDispatcher());
     }
 
     private static String normalise(String command) {

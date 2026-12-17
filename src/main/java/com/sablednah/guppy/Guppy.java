@@ -6,12 +6,10 @@ import com.sablednah.guppy.watch.Exclusions;
 import com.sablednah.guppy.watch.Sessions;
 import com.sablednah.guppy.watch.TickWatch;
 
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
+import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.api.v5.ModConfigEvents;
+import net.fabricmc.api.ModInitializer;
 import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.event.config.ModConfigEvent;
-import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Guppy: for players with the patience of a guppy.
@@ -24,30 +22,29 @@ import net.neoforged.neoforge.common.NeoForge;
  * <p>Detection is of the ticks themselves, not of any particular item: see
  * {@link com.sablednah.guppy.watch.TickWatch}. Server-side; a client only needs it for the splash.</p>
  */
-@Mod(Guppy.MODID)
-public final class Guppy {
+public final class Guppy implements ModInitializer {
 
     public static final String MODID = "guppy";
 
-    public Guppy(IEventBus modEventBus, ModContainer modContainer) {
-        // LOCAL is what FML 12.0.8 (NeoForge 26.3.0.37+) calls COMMON. The file name is given so a
-        // server moving up from 26.2 keeps its settings rather than starting from defaults.
-        modContainer.registerConfig(ModConfig.Type.LOCAL, GuppyConfig.SPEC, "guppy-common.toml");
-        modEventBus.addListener(Guppy::onConfigLoad);
-        modEventBus.addListener(Guppy::onConfigReload);
-        NeoForge.EVENT_BUS.register(GuppyEvents.class);
-        Sessions.onStart(Announcer::announce);
-
+    /** FABRIC LINES: the common entrypoint, named in fabric.mod.json. */
+    @Override
+    public void onInitialize() {
         // Which build, not just which release. Same format across the family of mods.
         Sessions.LOG.info("Guppy {}", BuildInfo.describe());
-    }
 
-    private static void onConfigLoad(ModConfigEvent.Loading event) {
-        if (event.getConfig().getSpec() == GuppyConfig.SPEC) apply();
-    }
+        GuppyEvents.register();
+        Sessions.onStart(Announcer::announce);
 
-    private static void onConfigReload(ModConfigEvent.Reloading event) {
-        if (event.getConfig().getSpec() == GuppyConfig.SPEC) apply();
+        // Listening before registering: Forge Config API Port loads a common config as it is registered.
+        ModConfigEvents.loading(MODID).register(config -> {
+            if (config.getSpec() == GuppyConfig.SPEC) apply();
+        });
+        ModConfigEvents.reloading(MODID).register(config -> {
+            if (config.getSpec() == GuppyConfig.SPEC) apply();
+        });
+        // COMMON here even on 26.3, where NeoForge renamed it LOCAL: the port still calls it COMMON, and the
+        // file is guppy-common.toml as before.
+        ConfigRegistry.INSTANCE.register(MODID, ModConfig.Type.COMMON, GuppyConfig.SPEC);
     }
 
     private static void apply() {

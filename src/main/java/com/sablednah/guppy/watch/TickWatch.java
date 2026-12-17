@@ -45,7 +45,9 @@ public final class TickWatch {
     public static boolean vanillaSlot;
     /** The block entity vanilla is ticking right now, or null: the source of anything it ticks in turn. */
     public static BlockEntity vanillaTicking;
-    /** How deep we are inside vanilla's random-tick pass. */
+    /** The block entity the innermost {@link GuppyTicker} is ticking, vanilla's tick or extra, or null. */
+    static BlockEntity wrappedTicking;
+    /** How deep we are inside vanilla's random-tick pass ({@code ServerLevel.tickChunk}). */
     public static int vanillaRandomDepth;
 
     public static boolean blockEntityPassSeen;
@@ -78,6 +80,7 @@ public final class TickWatch {
     private static void reset() {
         vanillaSlot = false;
         vanillaTicking = null;
+        wrappedTicking = null;
         vanillaRandomDepth = 0;
         blockEntityPassSeen = false;
         randomPassSeen = false;
@@ -103,7 +106,14 @@ public final class TickWatch {
 
     /** Called at the head of every {@code BlockState.randomTick}. */
     public static void randomTick(ServerLevel level, BlockPos pos) {
-        if (vanillaRandomDepth > 0 || !randomPassSeen || !watchRandomTicks || !onServerThread()) return;
+        if (!onServerThread()) return;
+        if (vanillaRandomDepth > 0) {
+            // Proof that vanilla's random ticks do arrive inside the pass the mixin marks. Until one has,
+            // another mod may have moved them elsewhere, and every one would look extra.
+            randomPassSeen = true;
+            return;
+        }
+        if (!randomPassSeen || !watchRandomTicks) return;
         Sessions.record(Sessions.Kind.RANDOM, level, pos);
     }
 

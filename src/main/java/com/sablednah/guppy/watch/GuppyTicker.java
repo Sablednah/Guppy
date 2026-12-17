@@ -11,7 +11,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * of whether this call is vanilla's own (see {@link TickWatch}).
  *
  * <p>Vanilla binds it into the chunk, so an accelerator that reads the chunk's ticker (ProjectE) gets
- * this; one that asks {@code getTicker} itself (Time in a Bottle, Temporal Pouch) gets a fresh one.
+ * this; one that asks {@code getTicker} itself (Time in a Bottle, Temporal Pouch, and a Torcherino, which
+ * asks the block rather than the state) gets a fresh one.
  * Either way the call comes through here.</p>
  */
 public final class GuppyTicker<T extends BlockEntity> implements BlockEntityTicker<T> {
@@ -28,6 +29,22 @@ public final class GuppyTicker<T extends BlockEntity> implements BlockEntityTick
 
     @Override
     public void tick(Level level, BlockPos pos, BlockState state, T blockEntity) {
+        // A client's own ticks (the helper in BaseEntityBlockMixin cannot tell whose it is wrapping for), and
+        // a ticker that passes on to another for the same block entity: one tick, already dealt with.
+        if (level.isClientSide() || blockEntity == TickWatch.wrappedTicking) {
+            delegate.tick(level, pos, state, blockEntity);
+            return;
+        }
+        BlockEntity outer = TickWatch.wrappedTicking;
+        TickWatch.wrappedTicking = blockEntity;
+        try {
+            tickWatched(level, pos, state, blockEntity);
+        } finally {
+            TickWatch.wrappedTicking = outer;
+        }
+    }
+
+    private void tickWatched(Level level, BlockPos pos, BlockState state, T blockEntity) {
         if (TickWatch.vanillaSlot) {
             // Vanilla's pass: take the slot, so a ticker this block entity calls in turn is extra.
             TickWatch.vanillaSlot = false;
