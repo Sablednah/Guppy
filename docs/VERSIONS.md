@@ -68,13 +68,17 @@ are `guppy-<v>+mc<mc>-fabric.jar`. Fabric Loader 0.20.1 everywhere.
 ## Two things real mods showed
 
 - **Lithium** replaces the loop inside `ServerLevel.tickChunk`, so a hook on the `randomTick` call in
-  there never runs, and every vanilla random tick then looks like Lithium speeding time up. The Fabric
-  lines wrap the whole of `tickChunk` instead. The NeoForge lines still hook the call; Lithium has not
-  been tried on them.
+  there never runs, and every vanilla random tick then looks like Lithium speeding time up. So every line
+  treats the whole of `tickChunk` as vanilla's pass: `@WrapMethod`, or on Forge 1.20.1, which has no
+  MixinExtras, an `@Inject` at each end plus a reset at the end of the server tick.
 - **Torcherino** calls `EntityBlock.getTicker` on the block, not `BlockState.getTicker`, so the
   `BlockStateBase` wrap never sees the block-entity ticks it gives. `BaseEntityBlockMixin` wraps
-  `createTickerHelper` to catch them. It is on the Fabric lines only: **the Forge/NeoForge lines are
-  expected to miss Torcherino's block-entity ticks**, though its random ticks should still be caught.
+  `createTickerHelper` to catch them.
+
+Both were found on Fabric and carried to the Forge/NeoForge lines on 2026-12-17. There, the self-test
+passes on all six, and a player on 1.21.11 and 1.20.1 got past the one-minute health check with no warning
+and no false report. **Not yet run there against Lithium or a real Torcherino**, and the NeoForge self-test
+has no check of its own for either.
 
 ## Results (2026-12-17)
 

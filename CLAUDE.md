@@ -21,6 +21,8 @@ export JAVA_HOME=/mnt/d/Repos/sable/CityWorld-ReForged/tools/jdk21   # jdk17 on 
   `getTicker` from outside, the chunk's bound ticker (ProjectE's route, by reflection), and an
   entity's tick. It also checks that vanilla's own ticks open no session. A headless server has no
   player, so no random-tick pass runs. The test says so and turns random-tick detection on by hand.
+- If `vanilla's own ticks opened no session` fails with a real mod's entity as session #1, an earlier live
+  run saved that entity in the test world. Use a fresh world (`level-name` in `run/server.properties`).
 - Real mods can go in `run/mods` for a live check (GAG and ProjectE exist for 1.21.1; Time in a
   Bottle exists for 1.21.1 and 26.x).
 
@@ -67,9 +69,10 @@ The self-test has no players, so anything about who is told needs real clients. 
   `GuppyTicker`. `LevelMixin` sets `vanillaSlot` around each `TickingBlockEntity.tick()` in
   `Level.tickBlockEntities`. The first `GuppyTicker` to run inside that call takes the slot and is
   vanilla's tick. Every other call counts as extra. That includes a ticker called from *inside*
-  another block entity's vanilla tick, which is how pedestals and Torcherinos work.
-- **Random ticks**: `ServerLevelMixin` counts depth around the `randomTick` call in `tickChunk`. A
-  `randomTick` at depth 0 is extra.
+  another block entity's vanilla tick, which is how pedestals and Torcherinos work. A Torcherino asks
+  the block for its ticker, not the state, so `BaseEntityBlockMixin` wraps `createTickerHelper` too.
+- **Random ticks**: `ServerLevelMixin` counts depth around the whole of `tickChunk`, because Lithium
+  replaces the loop inside it. A `randomTick` at depth 0 is extra.
 - **Context** (who/what): the entity being ticked (`tickNonPassenger` / `tickPassenger`) and the
   item stack being inventory-ticked (`ItemStack.inventoryTick`). `Recent` remembers clicks and
   placements as a fallback.
@@ -84,7 +87,7 @@ Mixins use `defaultRequire = 0`. If one fails to apply, its pass is never seen, 
 every vanilla tick. `GuppyEvents.healthCheck` warns after a minute of play.
 
 **When porting, check these call sites first:** `Level.tickBlockEntities` (the
-`TickingBlockEntity.tick()` invoke), `ServerLevel.tickChunk` (the `BlockState.randomTick` invoke),
+`TickingBlockEntity.tick()` invoke), `ServerLevel.tickChunk`, `BaseEntityBlock.createTickerHelper`,
 `ServerLevel.tickNonPassenger` / `tickPassenger`, `ItemStack.inventoryTick` (the `Item.inventoryTick`
 descriptor changes between lines), and `BlockStateBase.getTicker` / `randomTick`. Names that move
 between lines (dimension id, player name) live in `watch/Compat`.
